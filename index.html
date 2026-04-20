@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영화연기분석 중간고사 마스터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 구글 폰트 및 기본 설정 */
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        
+        body { 
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; 
+            background-color: #f8f9fa; 
+            color: #202124; 
+            word-break: keep-all; 
+        }
+        
+        /* 부드러운 탭 전환 애니메이션 */
+        .tab-content { display: none; animation: fadeScale 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .tab-content.active { display: block; }
+        @keyframes fadeScale { 
+            from { opacity: 0; transform: scale(0.98) translateY(10px); } 
+            to { opacity: 1; transform: scale(1) translateY(0); } 
+        }
+        
+        /* 키워드 빈칸 (구글 폼 스타일) */
+        .blank-input { 
+            min-width: 80px; width: auto; max-width: 140px;
+            padding: 2px 8px; margin: 0 4px; border: 0; 
+            border-bottom: 2px solid #dadce0; background: transparent; 
+            text-align: center; font-weight: 700; color: #1a73e8; 
+            outline: none; transition: all 0.2s ease; font-size: 1.05em;
+        }
+        .blank-input:focus { border-bottom-color: #1a73e8; background: #e8f0fe; border-radius: 4px 4px 0 0; }
+        .blank-input.correct { border-bottom-color: #34a853; color: #1e8e3e; }
+        .blank-input.wrong { border-bottom-color: #ea4335; color: #d93025; background: #fce8e6; border-radius: 4px 4px 0 0;}
+        
+        /* 머티리얼 토스트 메시지 */
+        #toast-container { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { padding: 12px 24px; border-radius: 8px; color: white; font-weight: 500; font-size: 0.95rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.08); animation: slideUp 0.3s forwards, fadeOut 0.3s forwards 2.7s; display: flex; align-items: center; gap: 8px; }
+        .toast.success { background-color: #202124; } 
+        .toast.error { background-color: #d93025; }
+        .toast.info { background-color: #1a73e8; }
+        @keyframes slideUp { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+        /* 머티리얼 모달 (Dialog) */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(32,33,36,0.6); z-index: 40; backdrop-filter: blur(2px); transition: opacity 0.2s; }
+        .modal-overlay.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; border-radius: 12px; padding: 24px; max-width: 32rem; width: 92%; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 38px 3px rgba(0,0,0,0.14); transform: scale(0.95) translateY(10px); transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .modal-overlay.active .modal-content { transform: scale(1) translateY(0); }
+
+        /* 스크롤바 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #bdc1c6; }
+
+        /* 네비게이션 버튼 활성화 상태 */
+        .nav-btn.active { background-color: #e8f0fe; color: #1a73e8; font-weight: 700; }
+        .nav-btn.active svg { stroke: #1a73e8; }
+        .mobile-nav-btn.active { color: #1a73e8; }
+        .mobile-nav-btn.active svg { fill: #e8f0fe; stroke: #1a73e8; }
+
+        /* 구글 스타일 카드 및 버튼 */
+        .g-card { background: #ffffff; border: 1px solid #dadce0; border-radius: 12px; box-shadow: none; transition: box-shadow 0.2s; }
+        .g-card:hover { box-shadow: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15); }
+        .g-btn-primary { background: #1a73e8; color: white; border-radius: 24px; padding: 8px 24px; font-weight: 600; font-size: 0.95rem; transition: background 0.2s, box-shadow 0.2s; border: none; cursor: pointer; }
+        .g-btn-primary:hover { background: #1b66c9; box-shadow: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15); }
+        .g-btn-outline { background: white; color: #1a73e8; border: 1px solid #dadce0; border-radius: 24px; padding: 8px 24px; font-weight: 600; font-size: 0.95rem; transition: background 0.2s; cursor: pointer; }
+        .g-btn-outline:hover { background: #f8f9fa; border-color: #d2e3fc; }
+        .g-btn-danger { background: white; color: #d93025; border: 1px solid #dadce0; border-radius: 24px; padding: 8px 24px; font-weight: 600; font-size: 0.95rem; transition: background 0.2s; cursor: pointer; }
+        .g-btn-danger:hover { background: #fce8e6; border-color: #f8c1cb; }
+    </style>
+</head>
+<body class="antialiased h-screen overflow-hidden flex">
+
+    <!-- PC 사이드바 -->
+    <aside class="hidden md:flex flex-col w-64 bg-white border-r border-gray-200 h-full z-20 flex-shrink-0">
+        <div class="px-6 py-6">
+            <h1 class="text-xl font-bold text-gray-800 flex items-center gap-2 tracking-tight">
+                <span class="text-[#1a73e8] text-2xl">🎬</span> 영화연기분석
+            </h1>
+            <p class="text-gray-500 text-xs mt-1 font-medium pl-8">중간고사 마스터</p>
+        </div>
+        <div class="flex-1 overflow-y-auto px-3 space-y-1">
+            <button onclick="navigate('home')" class="nav-btn active w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="home">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg> 대시보드
+            </button>
+            <button onclick="navigate('cheat')" class="nav-btn w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="cheat">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg> 개념 자료실
+            </button>
+            <button onclick="navigate('keyword')" class="nav-btn w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="keyword">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg> 키워드 빈칸
+            </button>
+            <button onclick="navigate('essay')" class="nav-btn w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="essay">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg> 실전 모의고사
+            </button>
+            <button onclick="navigate('ox')" class="nav-btn w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="ox">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> O/X 함정 타파
+            </button>
+            <hr class="my-2 border-gray-200 mx-4">
+            <button onclick="navigate('note')" class="nav-btn w-full flex items-center gap-4 px-4 py-3 rounded-full transition text-gray-600 font-medium" data-target="note">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg> 약점 오답노트
+            </button>
+        </div>
+    </aside>
+
+    <!-- 우측 메인 영역 -->
+    <div class="flex-1 flex flex-col h-full overflow-hidden relative">
+        
+        <!-- 모바일 헤더 -->
+        <header class="md:hidden flex items-center justify-between px-5 py-4 bg-white border-b border-gray-200 z-10 flex-shrink-0">
+            <h1 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                <span class="text-[#1a73e8]">🎬</span> 영화연기분석
+            </h1>
+        </header>
+
+        <!-- 스크롤 가능 컨텐츠 -->
+        <main class="flex-1 overflow-y-auto p-4 md:p-8 pb-32 md:pb-12" id="main-scroll">
+            
+            <!-- 1. HOME 대시보드 -->
+            <section id="home" class="tab-content active max-w-5xl mx-auto">
+                <h2 class="text-2xl md:text-3xl font-bold text-gray-900 mb-2 tracking-tight">학습 대시보드</h2>
+                <p class="text-gray-500 text-sm mb-8">모든 진도를 100%로 채워 중간고사를 완벽하게 대비하세요.</p>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-10">
+                    <div class="bg-white border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center shadow-sm">
+                        <p class="text-gray-500 text-xs font-bold mb-2 uppercase tracking-wide">키워드 달성</p>
+                        <div class="text-3xl font-black text-[#1a73e8] mb-3"><span id="stat-kw">0</span><span class="text-lg text-gray-400 font-medium">/6</span></div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5"><div class="bg-[#1a73e8] h-1.5 rounded-full transition-all duration-500" id="bar-kw" style="width: 0%"></div></div>
+                    </div>
+                    <div class="bg-white border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center shadow-sm">
+                        <p class="text-gray-500 text-xs font-bold mb-2 uppercase tracking-wide">서술형 마스터</p>
+                        <div class="text-3xl font-black text-[#1a73e8] mb-3"><span id="stat-essay">0</span><span class="text-lg text-gray-400 font-medium">/6</span></div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5"><div class="bg-[#1a73e8] h-1.5 rounded-full transition-all duration-500" id="bar-essay" style="width: 0%"></div></div>
+                    </div>
+                    <div class="bg-white border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center shadow-sm">
+                        <p class="text-gray-500 text-xs font-bold mb-2 uppercase tracking-wide">O/X 방어율</p>
+                        <div class="text-3xl font-black text-[#34a853] mb-3"><span id="stat-ox">0</span><span class="text-lg text-gray-400 font-medium">/10</span></div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5"><div class="bg-[#34a853] h-1.5 rounded-full transition-all duration-500" id="bar-ox" style="width: 0%"></div></div>
+                    </div>
+                    <div class="bg-white border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-red-50 hover:border-red-100 transition-colors shadow-sm" onclick="navigate('note')">
+                        <p class="text-gray-500 text-xs font-bold mb-2 uppercase tracking-wide">누적 오답</p>
+                        <div class="text-4xl font-black text-[#ea4335] mb-2" id="stat-wrong">0</div>
+                        <span class="text-xs text-gray-500 font-medium">오답노트 가기 &rarr;</span>
+                    </div>
+                </div>
+
+                <h3 class="text-lg font-bold text-gray-800 mb-4">추천 학습 단계</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div onclick="navigate('keyword')" class="g-card p-5 cursor-pointer flex gap-4 items-start">
+                        <div class="bg-blue-50 p-3 rounded-full text-[#1a73e8]"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg></div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 text-base mb-1">1. 키워드 빈칸 채우기</h4>
+                            <p class="text-gray-500 text-sm leading-relaxed">교수님의 채점 기준이 되는 핵심 단어를 우선적으로 암기합니다.</p>
+                        </div>
+                    </div>
+                    <div onclick="navigate('essay')" class="g-card p-5 cursor-pointer flex gap-4 items-start">
+                        <div class="bg-blue-50 p-3 rounded-full text-[#1a73e8]"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 text-base mb-1">2. 실전 서술형 모의고사</h4>
+                            <p class="text-gray-500 text-sm leading-relaxed">실제 시험처럼 백지에 서술하고 핵심 키워드 포함 여부를 점검합니다.</p>
+                        </div>
+                    </div>
+                    <div onclick="navigate('ox')" class="g-card p-5 cursor-pointer flex gap-4 items-start">
+                        <div class="bg-green-50 p-3 rounded-full text-[#34a853]"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 text-base mb-1">3. 일반화의 오류 O/X</h4>
+                            <p class="text-gray-500 text-sm leading-relaxed">12주차 수시시험 대비. 함정에 빠지지 않도록 훈련합니다.</p>
+                        </div>
+                    </div>
+                    <div onclick="navigate('note')" class="g-card p-5 cursor-pointer flex gap-4 items-start">
+                        <div class="bg-red-50 p-3 rounded-full text-[#ea4335]"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg></div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 text-base mb-1">4. 약점 오답노트</h4>
+                            <p class="text-gray-500 text-sm leading-relaxed">틀린 문제를 복습하고 100% 암기 시 노트를 비워냅니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. CHEAT SHEET -->
+            <section id="cheat" class="tab-content max-w-4xl mx-auto">
+                <div class="mb-8 border-b border-gray-200 pb-4">
+                    <h2 class="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">개념 자료실</h2>
+                    <p class="text-gray-500 text-sm mt-2">서술형 및 O/X 문제의 완벽한 모범 답안입니다.</p>
+                </div>
+                <div id="cheat-list" class="space-y-5"></div>
+            </section>
+
+            <!-- 3. KEYWORD MODE -->
+            <section id="keyword" class="tab-content max-w-4xl mx-auto">
+                <div class="mb-8 border-b border-gray-200 pb-4 flex justify-between items-end">
+                    <div>
+                        <h2 class="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">키워드 빈칸 채우기</h2>
+                        <p class="text-gray-500 text-sm mt-2">핵심 단어를 입력하여 서술형 뼈대를 잡습니다.</p>
+                    </div>
+                </div>
+                
+                <div class="g-card p-6 md:p-8">
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+                        <select id="kw-selector" class="w-full sm:w-auto bg-gray-50 border border-gray-300 text-gray-700 rounded-lg px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#1a73e8]" onchange="loadKeywordQuestion()">
+                        </select>
+                        <button onclick="loadKeywordQuestion('random')" class="w-full sm:w-auto g-btn-outline flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 랜덤 출제
+                        </button>
+                    </div>
+                    
+                    <h3 id="kw-title" class="font-bold text-lg text-gray-900 mb-6 bg-blue-50/50 p-4 rounded-lg border border-blue-100/50"></h3>
+                    <div id="kw-content" class="text-base md:text-[1.05rem] leading-[2.2] text-gray-700 font-medium whitespace-pre-wrap"></div>
+                    
+                    <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-end pt-6 border-t border-gray-100">
+                        <button onclick="showKeywordAnswers()" class="g-btn-outline">정답 보기</button>
+                        <button onclick="checkKeywordAnswers()" class="g-btn-primary">제출 및 채점</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. ESSAY MODE -->
+            <section id="essay" class="tab-content max-w-4xl mx-auto h-full">
+                <div class="flex flex-col h-full">
+                    <div class="mb-8 border-b border-gray-200 pb-4 flex-shrink-0">
+                        <h2 class="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">실전 모의고사</h2>
+                        <p class="text-gray-500 text-sm mt-2">백지에 답안을 작성하고 키워드 포함 여부를 점검하세요.</p>
+                    </div>
+
+                    <div class="g-card p-6 md:p-8 flex flex-col flex-1 min-h-[500px]">
+                        <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                            <select id="essay-selector" class="w-full sm:w-auto bg-gray-50 border border-gray-300 text-gray-700 rounded-lg px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#1a73e8]" onchange="loadEssayQuestion()">
+                            </select>
+                            <button onclick="loadEssayQuestion('random')" class="w-full sm:w-auto g-btn-outline flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 랜덤 출제
+                            </button>
+                        </div>
+
+                        <div class="mb-6">
+                            <h3 id="essay-q-title" class="font-bold text-lg text-gray-900 bg-gray-50 p-4 rounded-lg border border-gray-200 leading-relaxed whitespace-pre-wrap"></h3>
+                        </div>
+
+                        <textarea id="essay-input" class="w-full flex-1 bg-white border border-gray-300 rounded-xl p-5 text-base text-gray-800 resize-none focus:outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition mb-6 leading-relaxed shadow-inner" placeholder="실제 시험처럼 백지에 아는 것을 모두 서술해 보세요. (채점 기준: 핵심 키워드 포함)"></textarea>
+                        
+                        <button onclick="submitEssay()" class="g-btn-primary w-full py-3.5 text-lg">답안 제출 및 자가 채점</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. O/X MODE -->
+            <section id="ox" class="tab-content max-w-3xl mx-auto">
+                <div class="text-center mb-10">
+                    <h2 class="text-2xl md:text-3xl font-bold text-gray-900 mb-3 tracking-tight">일반화의 오류 타파 O/X</h2>
+                    <p class="text-gray-500 text-sm">교수님이 준비하신 12주차 수시시험 함정 대비</p>
+                </div>
+                
+                <div class="g-card p-8 md:p-12 text-center relative">
+                    <div class="absolute top-6 right-6 bg-gray-100 text-gray-600 font-bold px-3 py-1 rounded-full text-xs" id="ox-counter">1 / 10</div>
+                    
+                    <div class="min-h-[140px] flex items-center justify-center mb-10 mt-6 px-4">
+                        <h3 class="text-xl md:text-2xl font-bold text-gray-800 leading-relaxed break-keep" id="ox-question"></h3>
+                    </div>
+                    
+                    <div class="flex justify-center gap-6 md:gap-8">
+                        <button onclick="handleOxAnswer('O')" class="w-28 h-28 md:w-36 md:h-36 rounded-full bg-white border-2 border-gray-200 hover:bg-blue-50 hover:border-[#1a73e8] text-[#1a73e8] text-5xl font-black transition-all flex items-center justify-center shadow-sm">O</button>
+                        <button onclick="handleOxAnswer('X')" class="w-28 h-28 md:w-36 md:h-36 rounded-full bg-white border-2 border-gray-200 hover:bg-red-50 hover:border-[#ea4335] text-[#ea4335] text-5xl font-black transition-all flex items-center justify-center shadow-sm">X</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. INCORRECT NOTE -->
+            <section id="note" class="tab-content max-w-6xl mx-auto">
+                <div class="mb-8 border-b border-gray-200 pb-4">
+                    <h2 class="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                        <span class="text-[#ea4335] text-2xl">🚨</span> 약점 오답노트
+                    </h2>
+                    <p class="text-gray-500 text-sm mt-2">틀린 문제를 100% 마스터할 때까지 반복하세요.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+                    <!-- 키워드 오답 -->
+                    <div class="g-card flex flex-col h-[500px] lg:h-[65vh] overflow-hidden">
+                        <div class="bg-gray-50 p-4 border-b border-gray-200 flex justify-between items-center">
+                            <span class="font-bold text-gray-700 text-sm">키워드 빈칸 오답</span>
+                            <span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full text-xs font-bold" id="note-kw-count">0</span>
+                        </div>
+                        <div id="note-kw-list" class="p-4 space-y-4 overflow-y-auto flex-1 bg-white"></div>
+                    </div>
+
+                    <!-- 서술형 오답 -->
+                    <div class="g-card flex flex-col h-[500px] lg:h-[65vh] overflow-hidden">
+                        <div class="bg-gray-50 p-4 border-b border-gray-200 flex justify-between items-center">
+                            <span class="font-bold text-gray-700 text-sm">서술형 모의고사 오답</span>
+                            <span class="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full text-xs font-bold" id="note-essay-count">0</span>
+                        </div>
+                        <div id="note-essay-list" class="p-4 space-y-4 overflow-y-auto flex-1 bg-white"></div>
+                    </div>
+
+                    <!-- OX 오답 -->
+                    <div class="g-card flex flex-col h-[500px] lg:h-[65vh] overflow-hidden">
+                        <div class="bg-gray-50 p-4 border-b border-gray-200 flex justify-between items-center">
+                            <span class="font-bold text-gray-700 text-sm">O/X 함정 오답</span>
+                            <span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-bold" id="note-ox-count">0</span>
+                        </div>
+                        <div id="note-ox-list" class="p-4 space-y-4 overflow-y-auto flex-1 bg-white"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 모바일 바텀 내비게이션 -->
+        <nav class="md:hidden fixed bottom-0 w-full bg-white border-t border-gray-200 z-50 flex justify-between items-center px-1 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+            <button onclick="navigate('home')" class="mobile-nav-btn active flex-1 py-3 flex flex-col items-center gap-1 transition-colors text-gray-500" data-target="home">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                <span class="text-[10px] font-semibold">홈</span>
+            </button>
+            <button onclick="navigate('keyword')" class="mobile-nav-btn flex-1 py-3 flex flex-col items-center gap-1 transition-colors text-gray-500" data-target="keyword">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                <span class="text-[10px] font-semibold">키워드</span>
+            </button>
+            <button onclick="navigate('essay')" class="mobile-nav-btn flex-1 py-3 flex flex-col items-center gap-1 transition-colors text-gray-500" data-target="essay">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="text-[10px] font-semibold">서술형</span>
+            </button>
+            <button onclick="navigate('ox')" class="mobile-nav-btn flex-1 py-3 flex flex-col items-center gap-1 transition-colors text-gray-500" data-target="ox">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span class="text-[10px] font-semibold">O/X</span>
+            </button>
+            <button onclick="navigate('note')" class="mobile-nav-btn flex-1 py-3 flex flex-col items-center gap-1 transition-colors text-gray-500" data-target="note">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                <span class="text-[10px] font-semibold">오답</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- O/X 모달 (Material Dialog style) -->
+    <div id="ox-modal" class="modal-overlay">
+        <div class="modal-content text-center max-w-sm w-full">
+            <div id="ox-modal-icon" class="text-6xl mb-4"></div>
+            <h3 id="ox-modal-title" class="text-xl font-bold mb-4 break-keep"></h3>
+            <div class="bg-gray-50 border border-gray-200 p-4 rounded-lg mb-6">
+                <p id="ox-modal-desc" class="text-gray-700 text-left leading-relaxed text-sm font-medium break-keep"></p>
+            </div>
+            <button id="ox-modal-btn" onclick="nextOxQuestion()" class="g-btn-primary w-full py-3 text-base">다음 문제 진행</button>
+        </div>
+    </div>
+
+    <!-- 서술형 자가채점 모달 (Material Dialog style) -->
+    <div id="essay-modal" class="modal-overlay">
+        <div class="modal-content w-full max-w-4xl p-6 md:p-8">
+            <h3 class="text-xl md:text-2xl font-bold mb-5 border-b border-gray-200 pb-3 text-gray-900">서술형 자가 채점표</h3>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
+                <div class="flex flex-col h-full">
+                    <h4 class="font-bold text-gray-600 text-sm mb-2">내가 작성한 답안</h4>
+                    <div id="essay-my-answer" class="bg-white p-4 rounded-xl text-gray-800 text-sm md:text-base flex-1 overflow-y-auto border border-gray-300 whitespace-pre-wrap leading-relaxed max-h-48 md:max-h-60 break-keep shadow-inner"></div>
+                </div>
+                <div class="flex flex-col h-full">
+                    <h4 class="font-bold text-[#1a73e8] text-sm mb-2">모범 답안</h4>
+                    <div id="essay-correct-answer" class="bg-blue-50 p-4 rounded-xl text-[#174ea6] text-sm md:text-base flex-1 overflow-y-auto border border-blue-100 whitespace-pre-wrap leading-relaxed max-h-48 md:max-h-60 break-keep"></div>
+                </div>
+            </div>
+
+            <div class="mb-8">
+                <h4 class="font-bold text-gray-800 mb-3 text-sm">필수 키워드 포함 여부</h4>
+                <div id="essay-keywords" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 md:gap-4 justify-end">
+                <button onclick="handleEssayResult(false)" class="g-btn-danger flex-1 sm:flex-none">
+                    내용 부족 (오답 추가)
+                </button>
+                <button onclick="handleEssayResult(true)" class="g-btn-primary flex-1 sm:flex-none">
+                    완벽 작성 (마스터)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 스크립트 로직 -->
+    <script>
+        // --- 데이터베이스 ---
+        const essayDB = [
+            {
+                id: 'e1', title: "Q1. 연기의 개념 정리",
+                question: "본 수업에서 다룬 여러 정의를 종합하여, 연기란 무엇인가에 대해 서술하시오.",
+                keywords: ["행동", "목적", "설득", "가상의 주어진 상황", "진실한 행동"],
+                textTemplate: "연기란 단순히 감정을 느끼는 것이 아니라, 매 순간 자신이 원하는 바({1}/문제 해결)를 얻기 위해 구체적인 '{0}'(Action)을 취하는 것입니다. 또한 연기는 혼자 하는 것이 아니라, 상대에게 내가 무엇을 느끼고 있는지가 아니라 내가 그렇게 느끼고 있다고 믿게끔 '{2}'하는 과정입니다. 샌포드 마이즈너(Sanford Meisner)는 연기를 \"{3} 속에 {4}\"이라고 정의했습니다. 즉, 극의 인물과 상황 자체는 '거짓(허구)'일지라도, 배우가 그 안에서 수행하는 행동만큼은 최대한 진실에 가깝게 이끌어내야 한다는 뜻입니다.",
+                fullAnswer: "연기란 단순히 감정을 느끼는 것이 아니라, 매 순간 자신이 원하는 바(목적/문제 해결)를 얻기 위해 구체적인 '행동(Action)'을 취하는 것입니다. 또한 연기는 혼자 하는 것이 아니라, 상대에게 내가 무엇을 느끼고 있는지가 아니라 내가 그렇게 느끼고 있다고 믿게끔 '설득'하는 과정입니다. 샌포드 마이즈너(Sanford Meisner)는 연기를 \"가상의 주어진 상황 속에 진실한 행동\"이라고 정의했습니다. 즉, 극의 인물과 상황 자체는 '거짓(허구)'일지라도, 배우가 그 안에서 수행하는 행동만큼은 최대한 진실에 가깝게 이끌어내야 한다는 뜻입니다."
+            },
+            {
+                id: 'e2', title: "Q2. 영화 연기의 특성",
+                question: "영화 연기가 가져야 하는 핵심적인 특성과 그렇게 보여야 하는 이유에 대해 서술하시오.",
+                keywords: ["프레임", "반복", "통제", "복잡한 촬영 여건"],
+                textTemplate: "가장 큰 특성은 영화감독의 연출 테두리인 '{0}'(Frame)의 존재입니다. 영화 연기는 {0} 안쪽에서만 의미가 있으며, {0}을 벗어난 연기는 존재 가치를 잃습니다. 또한, 무대 크기나 앵글 등에 의해 철저히 '{2}'된 환경에서 이루어지며, 수백 명의 스태프가 있는 '{3}'(산만함) 속에서 고도의 집중력을 발휘해야 합니다. 수십 번의 테이크(Take)가 거듭되는 상황에서도 처음과 같은 신선도와 진실된 감정을 유지해야 하는 '{1}'성 역시 영화 연기의 고유한 특성입니다.",
+                fullAnswer: "가장 큰 특성은 영화감독의 연출 테두리인 '프레임(Frame)'의 존재입니다. 영화 연기는 프레임 안쪽에서만 의미가 있으며, 프레임을 벗어난 연기는 존재 가치를 잃습니다. 또한, 무대 크기나 앵글 등에 의해 철저히 통제된 환경에서 이루어지며, 수백 명의 스태프가 있는 복잡한 촬영 여건(산만함) 속에서 고도의 집중력을 발휘해야 합니다. 수십 번의 테이크(Take)가 거듭되는 상황에서도 처음과 같은 신선도와 진실된 감정을 유지해야 하는 반복성 역시 영화 연기의 고유한 특성입니다."
+            },
+            {
+                id: 'e3', title: "Q3. 무대 연기와 영상 연기 방식의 차이",
+                question: "무대 연기와 영상 연기 방식의 차이 5가지를 서술하시오. (일반화의 오류 주의)",
+                keywords: ["가시성", "소리", "연기 진행 방식", "연기의 대상", "연기의 변화"],
+                textTemplate: "[{0}]: 연극은 관객이 무대 위 무엇을 볼지 '선택'하지만, 영화는 카메라 프레임(감독의 눈)에 의해 관객의 시선이 '강제 통제'됩니다.\n[{1}](발성): 연극은 극장 규모에 따라 관객석 끝까지 소리의 '도달 지점'을 설정해 발성을 확장/조절해야 하나, 영화는 마이크 위치에 맞게 말하면 됩니다.\n[{2}]: 연극은 시작부터 끝까지 '순차적'으로 진행되어 긴 호흡이 필요하지만, 영화는 컷 단위로 조각나고 '비순차적'으로 진행되므로 짧은 호흡의 폭발적인 집중력이 요구됩니다.\n[{3}]: 연극은 무대 위 상대 배우 및 현장의 '관객과 교감'하지만, 영화는 상대 배우와 교감하면서도 동시에 '카메라 렌즈'를 인지하고 그 앞에서 매력적으로 보여야 합니다.\n[{4}]: 연극은 매회 공연을 거듭하며 연기가 '발전하고 변화'할 수 있지만, 영화는 촬영과 편집이 끝나 스크린에 담기면 영원히 '고정(박제)'됩니다.",
+                fullAnswer: "가시성: 연극은 관객이 무대 위 무엇을 볼지 '선택'하지만, 영화는 카메라 프레임(감독의 눈)에 의해 관객의 시선이 '강제 통제'됩니다.\n소리(발성): 연극은 극장 규모에 따라 관객석 끝까지 소리의 '도달 지점'을 설정해 발성을 확장/조절해야 하나, 영화는 마이크 위치에 맞게 말하면 됩니다.\n연기 진행 방식: 연극은 시작부터 끝까지 '순차적'으로 진행되어 긴 호흡이 필요하지만, 영화는 컷 단위로 조각나고 '비순차적'으로 진행되므로 짧은 호흡의 폭발적인 집중력이 요구됩니다.\n연기의 대상: 연극은 무대 위 상대 배우 및 현장의 '관객과 교감'하지만, 영화는 상대 배우와 교감하면서도 동시에 '카메라 렌즈'를 인지하고 그 앞에서 매력적으로 보여야 합니다.\n연기의 변화: 연극은 매회 공연을 거듭하며 연기가 '발전하고 변화'할 수 있지만, 영화는 촬영과 편집이 끝나 스크린에 담기면 영원히 '고정(박제)'됩니다."
+            },
+            {
+                id: 'e4', title: "Q4. 숏 사이즈 안에서의 전략적인 연기",
+                question: "영화 촬영 시 숏 사이즈(롱 숏, 미디엄/바스트 숏, 클로즈업 숏) 안에서 배우는 각각 어떠한 전략적인 연기 접근법을 취해야 하는지 서술하시오.",
+                keywords: ["신체 연기", "과장", "축소", "일상적", "절제", "눈빛"],
+                textTemplate: "롱 숏 (Long Shot): 인물보다 배경과 장소가 중시되며 얼굴 표정이 잘 보이지 않습니다. 따라서 배우는 신체를 극도로 활용해야 하며, 평소보다 '{1}'된 큰 동작('{0}')을 취해야 관객에게 의미가 전달됩니다.\n미디엄/바스트 숏 (Medium/Bust Shot): 일상생활에서 마주 앉은 거리감입니다. 가장 '{3}'이고 자연스러운 행동 폭으로 대화하되, 프레임을 벗어나지 않도록 동작을 어느 정도 '{2}'해야 합니다.\n클로즈업 숏 (Close-up Shot): 내면에 집중해야 하는 영화 연기의 꽃입니다. 신체 움직임을 극도로 '{4}'하고, 내면에 집중하여 미세한 표정과 눈동자('{5}')만으로 섬세한 감정을 표현해야 합니다.",
+                fullAnswer: "롱 숏 (Long Shot): 인물보다 배경과 장소가 중시되며 얼굴 표정이 잘 보이지 않습니다. 따라서 배우는 신체를 극도로 활용해야 하며, 평소보다 과장된 큰 동작(신체 연기)을 취해야 관객에게 의미가 전달됩니다.\n미디엄/바스트 숏 (Medium/Bust Shot): 일상생활에서 마주 앉은 거리감입니다. 가장 일상적이고 자연스러운 행동 폭으로 대화하되, 프레임을 벗어나지 않도록 동작을 어느 정도 축소해야 합니다.\n클로즈업 숏 (Close-up Shot): 내면에 집중해야 하는 영화 연기의 꽃입니다. 신체 움직임을 극도로 절제하고, 내면에 집중하여 미세한 표정과 눈동자(눈빛)만으로 섬세한 감정을 표현해야 합니다."
+            },
+            {
+                id: 'e5', title: "Q5. 무성 영화에서 현대 영화 연기로의 흐름",
+                question: "무성 영화에서 현대 영화 연기로의 흐름과 변화의 원인을 서술하시오.",
+                keywords: ["델사르트 연기법", "클로즈업", "유성 영화", "심리적 사실주의", "과장에서 절제로"],
+                textTemplate: "무성 영화 시대에는 롱 숏 위주의 촬영과 대사의 부재로 인해, 프랑수아 '{0}'처럼 기계적이고 과장된 제스처와 신체 언어를 사용하는 양식화된 연기가 주를 이루었습니다. 그러나 연기 스타일은 크게 두 가지 혁신을 거치며 '{4}' 변화했습니다. 첫째, D.W. 그리피스 감독의 1915년에 탄생한 <국가의 탄생>과 같이 '{1}'을 적극 활용하면서 배우들은 과장된 몸짓 대신 미묘한 표정과 눈빛으로 강렬한 내면을 표현하게 되었습니다. 둘째, 1927년 앨런 크로슬랜드의 <재즈 싱어>를 기점으로 '{2}'(발성 영화)가 도래하면서 대사를 통한 음성 연기가 가능해져 과장된 신체 연기의 필요성이 줄어들었습니다. 이후 1950~60년대로 넘어오며 스타니슬랍스키 시스템이 도입되었고, 내면과 심리를 중시하는 '{3}' 연기법으로 안착하게 되었습니다.",
+                fullAnswer: "무성 영화 시대에는 롱 숏 위주의 촬영과 대사의 부재로 인해, 프랑수아 델사르트 연기법처럼 기계적이고 과장된 제스처와 신체 언어를 사용하는 양식화된 연기가 주를 이루었습니다. 그러나 연기 스타일은 크게 두 가지 혁신을 거치며 '과장에서 절제로' 변화했습니다. 첫째, D.W. 그리피스 감독의 1915년에 탄생한 <국가의 탄생>과 같이 클로즈업을 적극 활용하면서 배우들은 과장된 몸짓 대신 미묘한 표정과 눈빛으로 강렬한 내면을 표현하게 되었습니다. 둘째, 1927년 앨런 크로슬랜드의 <재즈 싱어>를 기점으로 유성 영화(발성 영화)가 도래하면서 대사를 통한 음성 연기가 가능해져 과장된 신체 연기의 필요성이 줄어들었습니다. 이후 1950~60년대로 넘어오며 스타니슬랍스키 시스템이 도입되었고, 내면과 심리를 중시하는 심리적 사실주의 연기법으로 안착하게 되었습니다."
+            },
+            {
+                id: 'e6', title: "Q6. 메소드 연기의 개념과 미국 내 붐",
+                question: "메소드 연기의 개념과 미국 내 붐의 시대적 배경을 서술하시오.",
+                keywords: ["스타니슬랍스키 시스템", "미국화", "그룹 시어터", "액터스 스튜디오", "정서 기억"],
+                textTemplate: "개념: 메소드 연기란 '{0}'을 바탕으로, 리 스트라스버그 등이 미국식으로 발전시킨 심리적 사실주의 연기 훈련법입니다. 특히 과거의 경험을 소환하는 '{4}'을 중시하여, 배우가 인물 그 자체가 되는 고도의 몰입 연기를 지향합니다.\n미국 내 붐의 배경(흐름): 1920년대 모스크바 예술극장이 미국을 순회 공연하며 사실주의 연기로 엄청난 충격을 주었습니다. 이에 영향을 받은 미국 연극계는 '아메리칸 래버러토리 시어터'를 거쳐 '{2}'를 설립하며 러시아 시스템을 '{1}'했습니다. 이 안에서 정서 기억을 중시한 리 스트라스버그와 상상력을 중시한 스텔라 애들러 간의 유파 분리가 있었습니다. 이후 엘리아 카잔 등이 설립한 '{3}'를 통해 말론 브란도 같은 걸출한 배우가 배출되었고, 당시 할리우드의 '스타 시스템(스튜디오 시스템)'이 개성적이고 자연스러운 연기를 요구하는 흐름과 완벽히 맞물리면서 미국 전역에 메소드 연기 광풍이 불게 되었습니다.",
+                fullAnswer: "개념: 메소드 연기란 스타니슬랍스키의 '시스템'을 바탕으로, 리 스트라스버그 등이 미국식으로 발전시킨 심리적 사실주의 연기 훈련법입니다. 특히 과거의 경험을 소환하는 '정서 기억'을 중시하여, 배우가 인물 그 자체가 되는 고도의 몰입 연기를 지향합니다.\n미국 내 붐의 배경(흐름): 1920년대 스타니슬랍스키의 모스크바 예술극장이 미국을 순회 공연하며 사실주의 연기로 엄청난 충격을 주었습니다. 이에 영향을 받은 미국 연극계는 '아메리칸 래버러토리 시어터'를 거쳐 '그룹 시어터'를 설립하며 러시아 시스템을 미국화했습니다. 이 안에서 정서 기억을 중시한 리 스트라스버그와 상상력을 중시한 스텔라 애들러 간의 유파 분리가 있었습니다. 이후 엘리아 카잔 등이 설립한 '액터스 스튜디오'를 통해 말론 브란도 같은 걸출한 배우가 배출되었고, 당시 할리우드의 '스타 시스템(스튜디오 시스템)'이 개성적이고 자연스러운 연기를 요구하는 흐름과 완벽히 맞물리면서 미국 전역에 메소드 연기 광풍이 불게 되었습니다."
+            }
+        ];
+
+        const oxDB = [
+            { id: 'ox1', text: "스크린 연기가 (무대 연기보다) 더 현실적(사실적)이다?", exp: "오히려 소극장 무대 연기가 더 실생활에 가깝고, 스크린 연기는 프레임과 카메라 위치에 맞춘 눈속임과 테크닉이 필요해 배우 입장에선 부자연스럽습니다." },
+            { id: 'ox2', text: "감정이나 표현을 축소한 것이 스크린 연기다?", exp: "무조건 축소하는 것이 아니라, 카메라 프레임에 맞춰 표현 방식을 '변환'하는 것입니다." },
+            { id: 'ox3', text: "영화는 시각적인 것, 즉 이미지화되는 것이 전부이다?", exp: "사운드를 포함한 종합적인 재현 매체입니다." },
+            { id: 'ox4', text: "스크린에서 표정 연기는 무조건 절제해야 한다?", exp: "클로즈업에서는 절제하지만, 코미디나 호러 장르, 또는 <더 글로리>의 예시처럼 과장되고 극적으로 얼굴을 써야 할 때도 매우 많습니다." },
+            { id: 'ox5', text: "배우의 입장에서 무대나 스크린이나 연기는 같은 것이다?", exp: "매체가 완전히 다르므로 연기 수행 방식, 호흡, 대상 등 모든 것이 다릅니다." },
+            { id: 'ox6', text: "영화 연기는 과장하지 않아야 해?", exp: "롱 숏이나 풀 숏에서는 배경 속에 묻히지 않기 위해 평소보다 더 온몸을 과장되게 적극적으로 써야 합니다." },
+            { id: 'ox7', text: "영화 연기는 연극 연기에 비해서 좀 더 사실적인 연기를 해야 해?", exp: "배우가 실제로 사실적인 연기를 하는 것이 아니라, 어떤 테크닉을 써서라도 '관객의 눈에 사실적이고 자연스럽게 보이도록' 하는 기술적인 연기입니다." },
+            { id: 'ox8', text: "영화 연기는 연극 연기에 비하면 좀 더 밀착되고 친근한 방식이어야 해?", exp: "샷 사이즈에 따라 달라질 뿐이며, 이러한 형용사적이고 모호한 개념 규정은 틀렸습니다." },
+            { id: 'ox9', text: "영화 연기는 대사의 톤을 전체적으로 낮춰야 해?", exp: "연극적인 느낌을 빼기 위해 발성의 '크기(볼륨)'를 줄여야 하는 것이지, 대사의 '톤' 자체를 무조건 우울하거나 낮게 깔아야 하는 것이 아닙니다." },
+            { id: 'ox10', text: "영화 연기는 연극 연기에 비해서 자연스러워야 해?", exp: "소극장 연기도 매우 자연스럽습니다. 영화 연기가 무조건 더 자연스럽다는 것은 잘못된 선입견입니다." }
+        ];
+
+        let currentOxIndex = 0;
+        let currentKeywordId = null;
+        let currentEssayId = null;
+        
+        let passedKeywords = new Set();
+        let passedEssays = new Set();
+        let passedOxs = new Set();
+
+        let wrongKeywords = new Set();
+        let wrongEssays = new Set();
+        let wrongOxs = new Set();
+
+        // --- Navigation ---
+        function navigate(targetId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(targetId).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('active', 'bg-[#e8f0fe]', 'text-[#1a73e8]');
+                el.classList.add('text-gray-600');
+                if(el.dataset.target === targetId) {
+                    el.classList.add('active', 'bg-[#e8f0fe]', 'text-[#1a73e8]');
+                    el.classList.remove('text-gray-600');
+                }
+            });
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(el => {
+                el.classList.remove('active');
+                if(el.dataset.target === targetId) el.classList.add('active');
+            });
+
+            if(targetId === 'cheat') renderCheatSheet();
+            if(targetId === 'keyword') {
+                initKeywordSelector();
+                if(!currentKeywordId) loadKeywordQuestion(essayDB[0].id);
+            }
+            if(targetId === 'ox') { 
+                if(currentOxIndex >= oxDB.length) currentOxIndex = 0;
+                renderOxQuestion(); 
+            }
+            if(targetId === 'essay') {
+                loadEssaySelector();
+                if(!currentEssayId) loadEssayQuestion(essayDB[0].id);
+            }
+            if(targetId === 'note') renderNote();
+
+            document.getElementById('main-scroll').scrollTo(0, 0);
+        }
+
+        // --- Utils ---
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function updateStats() {
+            document.getElementById('stat-kw').textContent = passedKeywords.size;
+            document.getElementById('bar-kw').style.width = `${(passedKeywords.size/essayDB.length)*100}%`;
+
+            document.getElementById('stat-essay').textContent = passedEssays.size;
+            document.getElementById('bar-essay').style.width = `${(passedEssays.size/essayDB.length)*100}%`;
+            
+            document.getElementById('stat-ox').textContent = passedOxs.size;
+            document.getElementById('bar-ox').style.width = `${(passedOxs.size/oxDB.length)*100}%`;
+
+            const totalWrongs = wrongKeywords.size + wrongEssays.size + wrongOxs.size;
+            document.getElementById('stat-wrong').textContent = totalWrongs;
+        }
+
+        // --- Cheat Sheet ---
+        function renderCheatSheet() {
+            const container = document.getElementById('cheat-list');
+            if(container.innerHTML) return; 
+            essayDB.forEach(q => {
+                let kwHtml = q.keywords.map(k => `<span class="bg-blue-50 text-[#1a73e8] border border-blue-100 px-2.5 py-1 rounded text-xs font-bold">${k}</span>`).join('');
+                container.innerHTML += `
+                    <div class="g-card p-6 mb-4">
+                        <h4 class="font-bold text-lg mb-2 text-gray-900">${q.title}</h4>
+                        <p class="text-gray-600 text-sm mb-4 font-medium whitespace-pre-wrap">${q.question}</p>
+                        <div class="flex flex-wrap gap-2 mb-4">${kwHtml}</div>
+                        <p class="bg-gray-50 p-4 rounded-lg text-gray-800 text-[15px] leading-relaxed whitespace-pre-wrap">${q.fullAnswer}</p>
+                    </div>`;
+            });
+            let oxHtml = '<h4 class="font-bold text-xl mt-10 mb-4 border-b border-gray-200 pb-2 flex items-center gap-2"><span class="text-[#ea4335]">🚨</span> O/X 수시시험 함정 모음 (모두 정답은 X)</h4>';
+            oxDB.forEach((q, i) => {
+                oxHtml += `
+                    <div class="g-card p-5 mb-3 flex flex-col md:flex-row gap-4">
+                        <div class="md:w-1/3 md:border-r border-gray-200 pb-3 md:pb-0 pr-4 flex items-center">
+                            <p class="font-bold text-gray-800 text-[15px]">Q${i+1}. ${q.text}</p>
+                        </div>
+                        <div class="md:w-2/3 flex items-center bg-red-50/50 p-3 rounded-lg">
+                            <p class="text-[#d93025] text-[14.5px] leading-relaxed font-semibold">💡 ${q.exp}</p>
+                        </div>
+                    </div>`;
+            });
+            container.innerHTML += oxHtml;
+        }
+
+        // --- Keyword Blank ---
+        function initKeywordSelector() {
+            const sel = document.getElementById('kw-selector');
+            if(sel.options.length === 0) {
+                essayDB.forEach(q => { sel.innerHTML += `<option value="${q.id}">${q.title}</option>`; });
+            }
+        }
+
+        function loadKeywordQuestion(id = null) {
+            let q;
+            if(id === 'random') {
+                q = essayDB[Math.floor(Math.random() * essayDB.length)];
+                document.getElementById('kw-selector').value = q.id;
+            } else if (id && id !== 'random') {
+                q = essayDB.find(x => x.id === id);
+                document.getElementById('kw-selector').value = q.id;
+            } else {
+                const targetId = document.getElementById('kw-selector').value;
+                q = essayDB.find(x => x.id === targetId);
+            }
+            if (!q) return;
+            currentKeywordId = q.id;
+            
+            document.getElementById('kw-title').textContent = q.question;
+            let html = q.textTemplate;
+            q.keywords.forEach((kw, idx) => {
+                html = html.replaceAll(`{${idx}}`, `<input type="text" class="blank-input" data-answer="${kw}" placeholder="빈칸">`);
+            });
+            document.getElementById('kw-content').innerHTML = html;
+        }
+
+        function checkKeywordAnswers() {
+            let allCorrect = true;
+            document.querySelectorAll('.blank-input').forEach(input => {
+                if(input.value.trim().replace(/\s/g, '') === input.dataset.answer.replace(/\s/g, '')) {
+                    input.classList.add('correct');
+                    input.classList.remove('wrong');
+                } else {
+                    input.classList.add('wrong');
+                    input.classList.remove('correct');
+                    allCorrect = false;
+                }
+            });
+            
+            if(allCorrect) {
+                passedKeywords.add(currentKeywordId);
+                wrongKeywords.delete(currentKeywordId);
+                showToast('완벽합니다! 실전 모드에 도전해보세요.', 'success');
+            } else {
+                wrongKeywords.add(currentKeywordId);
+                passedKeywords.delete(currentKeywordId);
+                showToast('틀린 부분이 있습니다. 오답노트에 추가되었습니다.', 'error');
+            }
+            updateStats();
+        }
+
+        function showKeywordAnswers() {
+            document.querySelectorAll('.blank-input').forEach(input => {
+                input.value = input.dataset.answer;
+                input.classList.remove('wrong');
+                input.classList.add('correct');
+            });
+        }
+
+        // --- OX ---
+        function renderOxQuestion() {
+            if(currentOxIndex >= oxDB.length) {
+                showToast('모든 O/X 문제를 풀었습니다!', 'success');
+                updateStats();
+                navigate('home');
+                return;
+            }
+            const q = oxDB[currentOxIndex];
+            document.getElementById('ox-question').textContent = q.text;
+            document.getElementById('ox-counter').textContent = `${currentOxIndex + 1} / ${oxDB.length}`;
+        }
+
+        function handleOxAnswer(answer) {
+            const q = oxDB[currentOxIndex];
+            const modal = document.getElementById('ox-modal');
+            const icon = document.getElementById('ox-modal-icon');
+            const title = document.getElementById('ox-modal-title');
+            const desc = document.getElementById('ox-modal-desc');
+            const btn = document.getElementById('ox-modal-btn');
+
+            if(answer === 'O') {
+                icon.textContent = '🚨';
+                title.textContent = '일반화의 오류에 빠졌습니다!';
+                title.className = 'text-xl md:text-2xl font-bold mb-3 text-[#d93025] break-keep';
+                wrongOxs.add(q.id);
+                passedOxs.delete(q.id);
+            } else {
+                icon.textContent = '🎉';
+                title.textContent = '정답입니다! 함정을 피했네요.';
+                title.className = 'text-xl md:text-2xl font-bold mb-3 text-[#1e8e3e] break-keep';
+                passedOxs.add(q.id);
+                wrongOxs.delete(q.id);
+            }
+            
+            if(currentOxIndex === oxDB.length - 1) {
+                btn.textContent = '결과 확인 및 홈으로 이동';
+            } else {
+                btn.textContent = '다음 문제 진행';
+            }
+
+            desc.innerHTML = `<span class="font-bold text-gray-900 block mb-1">[해설]</span> ${q.exp}`;
+            modal.classList.add('active');
+            updateStats();
+        }
+
+        function nextOxQuestion() {
+            document.getElementById('ox-modal').classList.remove('active');
+            if(currentOxIndex === oxDB.length - 1) {
+                currentOxIndex = 0;
+                navigate('home');
+            } else {
+                currentOxIndex++;
+                renderOxQuestion();
+            }
+        }
+
+        // --- Essay ---
+        function loadEssaySelector() {
+            const sel = document.getElementById('essay-selector');
+            if(sel.options.length === 0) {
+                essayDB.forEach(q => { sel.innerHTML += `<option value="${q.id}">${q.title}</option>`; });
+            }
+        }
+
+        function loadEssayQuestion(id = null) {
+            if(id === 'random') {
+                currentEssayId = essayDB[Math.floor(Math.random() * essayDB.length)].id;
+                document.getElementById('essay-selector').value = currentEssayId;
+            } else if (id && id !== 'random') {
+                currentEssayId = id;
+                document.getElementById('essay-selector').value = id;
+            } else {
+                currentEssayId = document.getElementById('essay-selector').value;
+            }
+            
+            const q = essayDB.find(x => x.id === currentEssayId);
+            if(!q) return;
+            document.getElementById('essay-q-title').textContent = q.question;
+            document.getElementById('essay-input').value = '';
+        }
+
+        function submitEssay() {
+            const ans = document.getElementById('essay-input').value.trim();
+            if(!ans) { showToast('답안을 작성해주세요.', 'error'); return; }
+            
+            const q = essayDB.find(x => x.id === currentEssayId);
+            document.getElementById('essay-my-answer').textContent = ans;
+            document.getElementById('essay-correct-answer').textContent = q.fullAnswer;
+            
+            let kwHtml = '';
+            const normalizedAns = ans.replace(/\s/g, ''); 
+            
+            q.keywords.forEach(kw => {
+                const normalizedKw = kw.replace(/\s/g, ''); 
+                const isInc = normalizedAns.includes(normalizedKw);
+                kwHtml += `<span class="px-3 py-1.5 rounded-full text-sm font-bold border ${isInc ? 'bg-[#e6f4ea] text-[#1e8e3e] border-[#ceead6]' : 'bg-[#fce8e6] text-[#d93025] border-[#f8dada]'}">${kw} ${isInc ? '✓' : '✗'}</span>`;
+            });
+            document.getElementById('essay-keywords').innerHTML = kwHtml;
+            document.getElementById('essay-modal').classList.add('active');
+        }
+
+        function handleEssayResult(isPass) {
+            if(isPass) {
+                passedEssays.add(currentEssayId);
+                wrongEssays.delete(currentEssayId);
+                showToast('완벽하게 작성하셨군요!', 'success');
+            } else {
+                wrongEssays.add(currentEssayId);
+                passedEssays.delete(currentEssayId);
+                showToast('오답노트에 추가되었습니다.', 'error');
+            }
+            document.getElementById('essay-modal').classList.remove('active');
+            updateStats();
+        }
+
+        // --- Incorrect Note ---
+        function renderNote() {
+            document.getElementById('note-kw-count').textContent = wrongKeywords.size;
+            document.getElementById('note-essay-count').textContent = wrongEssays.size;
+            document.getElementById('note-ox-count').textContent = wrongOxs.size;
+
+            const kwContainer = document.getElementById('note-kw-list');
+            if(wrongKeywords.size === 0) {
+                kwContainer.innerHTML = '<div class="text-center text-gray-400 py-16 font-medium">오답이 없습니다.</div>';
+            } else {
+                kwContainer.innerHTML = '';
+                [...wrongKeywords].forEach(id => {
+                    const q = essayDB.find(x => x.id === id);
+                    kwContainer.innerHTML += `
+                        <div class="g-card p-5 mb-3 border-l-4 border-l-blue-500">
+                            <h4 class="font-bold text-sm mb-2 text-gray-900">${q.title}</h4>
+                            <p class="text-gray-500 text-xs mb-4 line-clamp-2 whitespace-pre-wrap">${q.question}</p>
+                            <div class="flex gap-2">
+                                <button onclick="retryKeyword('${id}')" class="flex-1 g-btn-outline !py-2 text-xs md:text-sm">다시 풀기</button>
+                                <button onclick="removeWrong('kw', '${id}')" class="flex-1 g-btn-primary !bg-gray-100 !text-gray-600 hover:!bg-gray-200 !py-2 text-xs md:text-sm shadow-none">마스터 (삭제)</button>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            const essayContainer = document.getElementById('note-essay-list');
+            if(wrongEssays.size === 0) {
+                essayContainer.innerHTML = '<div class="text-center text-gray-400 py-16 font-medium">오답이 없습니다.</div>';
+            } else {
+                essayContainer.innerHTML = '';
+                [...wrongEssays].forEach(id => {
+                    const q = essayDB.find(x => x.id === id);
+                    essayContainer.innerHTML += `
+                        <div class="g-card p-5 mb-3 border-l-4 border-l-indigo-500">
+                            <h4 class="font-bold text-sm mb-2 text-gray-900">${q.title}</h4>
+                            <p class="text-gray-500 text-xs mb-4 line-clamp-2 whitespace-pre-wrap">${q.question}</p>
+                            <div class="flex gap-2">
+                                <button onclick="retryEssay('${id}')" class="flex-1 g-btn-outline !py-2 text-xs md:text-sm !border-indigo-200 !text-indigo-600 hover:!bg-indigo-50">다시 쓰기</button>
+                                <button onclick="removeWrong('essay', '${id}')" class="flex-1 g-btn-primary !bg-gray-100 !text-gray-600 hover:!bg-gray-200 !py-2 text-xs md:text-sm shadow-none">마스터 (삭제)</button>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            const oxContainer = document.getElementById('note-ox-list');
+            if(wrongOxs.size === 0) {
+                oxContainer.innerHTML = '<div class="text-center text-gray-400 py-16 font-medium">오답이 없습니다.</div>';
+            } else {
+                oxContainer.innerHTML = '';
+                [...wrongOxs].forEach(id => {
+                    const q = oxDB.find(x => x.id === id);
+                    oxContainer.innerHTML += `
+                        <div class="g-card p-5 mb-3 border-l-4 border-l-red-500">
+                            <p class="font-bold text-sm mb-3 text-gray-900 leading-relaxed">${q.text}</p>
+                            <div class="bg-red-50 p-3 rounded-lg mb-4">
+                                <p class="text-[#d93025] text-[13px] font-semibold leading-relaxed">💡 ${q.exp}</p>
+                            </div>
+                            <button onclick="removeWrong('ox', '${id}')" class="w-full g-btn-outline !py-2 !text-[#d93025] !border-red-200 hover:!bg-red-50 text-sm">완벽 이해 (삭제)</button>
+                        </div>`;
+                });
+            }
+        }
+
+        function removeWrong(type, id) {
+            if(type === 'kw') { wrongKeywords.delete(id); passedKeywords.add(id); }
+            if(type === 'essay') { wrongEssays.delete(id); passedEssays.add(id); }
+            if(type === 'ox') { wrongOxs.delete(id); passedOxs.add(id); }
+            
+            updateStats();
+            renderNote();
+            showToast('오답 노트에서 삭제되었습니다.', 'success');
+        }
+        
+        function retryKeyword(id) {
+            navigate('keyword');
+            loadKeywordQuestion(id); 
+            showToast('입력창이 초기화되었습니다. 다시 도전해보세요!');
+        }
+
+        function retryEssay(id) {
+            navigate('essay');
+            loadEssayQuestion(id);
+            showToast('입력창이 초기화되었습니다. 백지에 다시 써보세요!');
+        }
+
+        // --- Init ---
+        window.onload = () => {
+            initKeywordSelector();
+            loadEssaySelector();
+            updateStats();
+        };
+    </script>
+</body>
+</html>
